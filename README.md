@@ -34,3 +34,12 @@ While running `npm run dev`, `?gallery=matrix&level=6&build=1` renders any item 
 ## Honest limits
 - Item difficulties are **provisional design-time calibrations**, not norms from a standardisation sample. Scores are an educational estimate, not a clinical instrument such as the WAIS.
 - AR camera anchoring and voice input are not implemented. Spatial items support touch, mouse, keyboard and an optional device-tilt parallax.
+
+## Android APK
+The `android/` folder is a Capacitor wrapper around the web build. With the Android SDK installed (`ANDROID_HOME` set) and JDK 21:
+
+```bash
+npm run android:apk   # → android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+This produces a debug-signed APK for sideloading. A Play Store release needs your own signing key (`./gradlew assembleRelease` with a keystore configured).
