@@ -3,5 +3,8 @@
   "appName": "Aether IQ",
   "webDir": "dist",
   "backgroundColor": "#0b0c1c",
-  "android": { "backgroundColor": "#0b0c1c" }
+  "android": {
+    "backgroundColor": "#0b0c1c",
+    "adjustMarginsForEdgeToEdge": "force"
+  }
 }

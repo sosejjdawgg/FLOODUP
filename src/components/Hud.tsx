@@ -80,54 +80,7 @@ export function DomainHeat({ values, active }: { values: Record<Domain, Estimate
   );
 }
 
-export type Mood = "idle" | "think" | "happy" | "wow" | "sleep";
-
-/** Pip, the guide. A squishy orb with feelings. */
-export function Mascot({ mood = "idle", size = 72, say }: { mood?: Mood; size?: number; say?: string }) {
-  return (
-    <div className={`mascot mood-${mood}`} style={{ width: size, height: size }}>
-      {say && <div className="speech">{say}</div>}
-      <svg viewBox="0 0 100 100" width={size} height={size}>
-        <defs>
-          <radialGradient id="pip-body" cx="35%" cy="30%" r="75%">
-            <stop offset="0" stopColor="white" stopOpacity="0.95" />
-            <stop offset="0.25" stopColor="var(--accent)" />
-            <stop offset="1" stopColor="var(--accent-3)" />
-          </radialGradient>
-        </defs>
-        <ellipse cx="50" cy="94" rx="26" ry="4" className="pip-shadow" />
-        <g className="pip-body">
-          <path d="M50 10 C78 10 92 32 92 56 C92 78 74 90 50 90 C26 90 8 78 8 56 C8 32 22 10 50 10 Z" fill="url(#pip-body)" />
-          <path d="M50 10 C54 2 62 0 66 4" stroke="var(--accent-3)" strokeWidth="4" fill="none" strokeLinecap="round" />
-          <circle cx="67" cy="4" r="4" fill="var(--accent-2)" />
-          <g className="pip-eyes">
-            {mood === "happy" ? (
-              <>
-                <path d="M30 52 Q36 44 42 52" stroke="#1a1640" strokeWidth="4.5" fill="none" strokeLinecap="round" />
-                <path d="M58 52 Q64 44 70 52" stroke="#1a1640" strokeWidth="4.5" fill="none" strokeLinecap="round" />
-              </>
-            ) : mood === "sleep" ? (
-              <>
-                <path d="M30 52 H42" stroke="#1a1640" strokeWidth="4" strokeLinecap="round" />
-                <path d="M58 52 H70" stroke="#1a1640" strokeWidth="4" strokeLinecap="round" />
-              </>
-            ) : (
-              <>
-                <ellipse cx="36" cy="50" rx="6" ry={mood === "wow" ? 9 : 8} fill="#1a1640" />
-                <ellipse cx="64" cy="50" rx="6" ry={mood === "wow" ? 9 : 8} fill="#1a1640" />
-                <circle cx="38" cy="46" r="2.2" fill="white" />
-                <circle cx="66" cy="46" r="2.2" fill="white" />
-              </>
-            )}
-          </g>
-          <ellipse cx="26" cy="64" rx="6" ry="3.5" fill="#ff7aa8" opacity="0.55" />
-          <ellipse cx="74" cy="64" rx="6" ry="3.5" fill="#ff7aa8" opacity="0.55" />
-          {mood === "wow" ? <ellipse cx="50" cy="70" rx="5" ry="6" fill="#1a1640" /> : mood === "think" ? <path d="M44 70 H56" stroke="#1a1640" strokeWidth="3.5" strokeLinecap="round" /> : <path d="M42 66 Q50 74 58 66" stroke="#1a1640" strokeWidth="3.5" fill="none" strokeLinecap="round" />}
-        </g>
-      </svg>
-    </div>
-  );
-}
+export { Mascot, type Mood } from "./Avatar";
 
 /** Lightweight confetti burst on a canvas overlay. */
 export function Confetti({ fire }: { fire: number }) {

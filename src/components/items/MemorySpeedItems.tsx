@@ -5,6 +5,7 @@ import { deadlineFor } from "../../engine/speed";
 import type { Observation } from "../../engine/types";
 import { fx } from "../../fx/feedback";
 import { ActionBar, Button, Prompt } from "../ui";
+import { useDev } from "../dev";
 import type { ItemProps } from "./common";
 import { useLockKey } from "./keys";
 
@@ -109,7 +110,9 @@ export function SpeedItem({ item, trace, submit, hue }: ItemProps<"speed">) {
   const obs = useRef<Observation[]>([]);
   const trialStart = useRef(0);
   const timer = useRef<number>(0);
-  const deadline = deadlineFor(level);
+  const dev = useDev();
+  const noDeadline = dev.enabled && dev.noDeadline;
+  const deadline = noDeadline ? 600000 : deadlineFor(level);
 
   const start = () => {
     setPhase("count");
@@ -193,7 +196,7 @@ export function SpeedItem({ item, trace, submit, hue }: ItemProps<"speed">) {
       {phase === "count" && <div className="countdown" key={count}>{count}</div>}
       {(phase === "run" || phase === "done") && (
         <div className={`speed-stage ${verdict ?? ""}`}>
-          <svg className="speed-ring" viewBox="0 0 100 100" key={`${idx}-${level}`}>
+          <svg className="speed-ring" viewBox="0 0 100 100" key={`${idx}-${level}`} style={{ visibility: noDeadline ? "hidden" : undefined }}>
             <circle cx="50" cy="50" r="46" className="ring-bg" />
             <circle cx="50" cy="50" r="46" className="ring-fg" style={{ animationDuration: `${deadline}ms`, stroke: `hsl(${hue} 90% 65%)` }} />
           </svg>

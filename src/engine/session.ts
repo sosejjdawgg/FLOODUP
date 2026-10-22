@@ -1,7 +1,7 @@
 // Test session: plan, adaptive selection, scoring and the live trajectory.
 
 import { makeRng, hashSeed } from "./rng";
-import { buildItem, chooseKind, levelFor, itemSeed, PLANS, type TestMode } from "./bank";
+import { buildItem, chooseKind, levelFor, itemSeed, PLANS, SPEED_A, speedTrialB, type TestMode } from "./bank";
 import { eap, type Estimate } from "./irt";
 import { styleFor, type SessionStyle } from "./style";
 import { DOMAINS, type Domain, type Item, type ItemResult, type Observation, type TraceEvent } from "./types";
@@ -18,11 +18,11 @@ export interface Session {
   startedAt: number;
 }
 
-export function createSession(mode: Session["mode"], seed: number, priorMean = 0, priorSd = 1): Session {
+export function createSession(mode: Session["mode"], seed: number, priorMean = 0, priorSd = 1, planLength = 0): Session {
   return {
     mode,
     seed,
-    plan: PLANS[mode],
+    plan: planLength > 0 ? PLANS[mode].slice(0, planLength) : PLANS[mode],
     style: styleFor(seed),
     results: [],
     trajectory: [{ theta: priorMean, se: priorSd }],
@@ -112,4 +112,31 @@ export function record(s: Session, item: Item, raw: RawResponse): Session {
   draft.thetaAfter = est.theta;
   draft.seAfter = est.se;
   return { ...s, results, trajectory: [...s.trajectory, est] };
+}
+
+/** A scripted response, used by dev tools (auto-solve) and simulations. */
+export function syntheticResponse(item: Item, correct: boolean, skipped = false): RawResponse {
+  const observations =
+    item.kind === "speed"
+      ? item.payload.trials.map((_, i) => ({ a: SPEED_A, b: speedTrialB(Math.min(9, item.level + (correct ? i : 0))), c: 0.25, correct }))
+      : undefined;
+  return { correct, skipped, observations, events: [{ t: 0, type: skipped ? "skip" : "dev" }], rtMs: 4000, firstActionMs: 1000, revisions: 0, steps: 1 };
+}
+
+/** A whole session answered by a simulated person of ability theta (3PL draws). */
+export function simulateSession(mode: Session["mode"], theta: number, seed: number): Session {
+  let s = createSession(mode, seed);
+  const rng = makeRng(hashSeed(seed, "sim"));
+  while (!isFinished(s)) {
+    const item = nextItem(s)!;
+    const p = item.c + (1 - item.c) / (1 + Math.exp(-1.7 * item.a * (theta - item.b)));
+    const correct = rng.next() < p;
+    const raw = syntheticResponse(item, correct);
+    raw.rtMs = 6000 + rng.next() * 30000;
+    raw.firstActionMs = 1500 + rng.next() * 4000;
+    raw.revisions = rng.int(0, 3);
+    raw.events = [{ t: 1200, type: "select" }, { t: Math.round(raw.rtMs * 0.6), type: "select" }, { t: Math.round(raw.rtMs), type: "lock" }];
+    s = record(s, item, raw);
+  }
+  return s;
 }

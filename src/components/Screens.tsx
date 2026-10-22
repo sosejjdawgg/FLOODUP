@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import type { RawResponse, Session } from "../engine/session";
-import { longTerm, streak, today, type Store } from "../engine/storage";
+import { longTerm, streak, today, type Profile, type Store } from "../engine/storage";
+import { levelOf, stageOf, stageProgress, STAGES, XP } from "../engine/progress";
+import { LESSONS } from "../content/lessons";
+import { ALL_WORDS } from "../content/vocab";
 import type { SessionStyle } from "../engine/style";
 import type { Item } from "../engine/types";
 import { toIQ } from "../engine/irt";
@@ -33,15 +36,34 @@ const FEATURES = [
   { icon: "✦", title: "Claude debrief", text: "A conversation about how you think." },
 ];
 
-export function Home({ store, onStart, onPulse, onSettings, hasPractice, onPractice }: { store: Store; onStart: (m: "standard" | "quick") => void; onPulse: () => void; onSettings: () => void; hasPractice: boolean; onPractice: () => void }) {
-  const st = streak(store.pulses);
-  const lt = longTerm(store);
-  const doneToday = store.pulses.some((p) => p.date === today());
+export function Home({
+  profile, onStart, onPulse, onSettings, hasPractice, onPractice, onProfiles, onLearn, onLesson, version, onVersionTap,
+}: {
+  profile: Profile; onStart: (m: "standard" | "quick") => void; onPulse: () => void; onSettings: () => void; hasPractice: boolean; onPractice: () => void;
+  onProfiles: () => void; onLearn: () => void; onLesson: (id: string) => void; version: string; onVersionTap: () => void;
+}) {
+  const st = streak(profile.pulses);
+  const lt = longTerm(profile);
+  const doneToday = profile.pulses.some((p) => p.date === today());
+  const prog = stageProgress(profile.xp);
+  const wordsDone = ALL_WORDS.filter((w) => profile.words[w.id]).length;
+  const lessonStars = LESSONS.reduce((s, l) => s + (profile.lessons[l.id] ?? 0), 0);
+  const greet = useMemo(() => {
+    const h = new Date().getHours();
+    const tod = h < 12 ? "Good morning" : h < 18 ? "Hey" : "Evening";
+    return prog.stage === 0 ? `*wobble* (${profile.name}, help me hatch!)` : `${tod}, ${profile.name}!`;
+  }, [profile.name, prog.stage]);
   return (
     <div className="home">
       <header className="home-top">
         <Logo />
-        <button className="icon-btn" onClick={onSettings} aria-label="Settings">⚙</button>
+        <div className="home-top-right">
+          <button className="profile-chip" onClick={onProfiles} aria-label="Switch player">
+            <Mascot stage={prog.stage} hue={profile.hue} size={30} />
+            <span>{profile.name}</span>
+          </button>
+          <button className="icon-btn" onClick={onSettings} aria-label="Settings">⚙</button>
+        </div>
       </header>
       <section className="hero">
         <div className="hero-text">
@@ -57,27 +79,39 @@ export function Home({ store, onStart, onPulse, onSettings, hasPractice, onPract
             <div className="orbit-item o2"><LinesCell mask={0b100100100110} size={60} /></div>
             <div className="orbit-item o3"><Polycube cubes={[[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1]]} rot={[1, 0, 0, 0, 1, 0, 0, 0, 1]} size={74} /></div>
           </div>
-          <Mascot mood="idle" size={120} say="Ready when you are!" />
+          <Mascot mood="idle" size={130} say={greet} stage={prog.stage} hue={profile.hue} />
         </div>
+      </section>
+
+      <section className="evo-card card">
+        <div className="evo-info">
+          <span className="lv-badge">Lv {levelOf(profile.xp)}</span>
+          <div>
+            <b>{STAGES[prog.stage].name}</b>
+            <span className="tiny">{STAGES[prog.stage].blurb}</span>
+          </div>
+        </div>
+        <div className="xp-bar"><span style={{ width: `${Math.max(3, prog.frac * 100)}%` }} /></div>
+        <span className="tiny xp-text">{prog.next ? `${prog.into} / ${prog.span} XP · evolves into ${prog.next.name}` : `${profile.xp} XP · fully evolved`}</span>
       </section>
 
       <section className="modes">
         <button className="mode-card primary" onClick={() => { fx.select(); onStart("standard"); }}>
           <span className="mode-badge">Full</span>
           <h3>Full assessment</h3>
-          <p>18 adaptive items across 5 domains · ~20 min</p>
+          <p>18 adaptive items across 5 domains · ~20 min · +{XP.fullTest} XP</p>
           <span className="mode-go">Start ▶</span>
         </button>
         <button className="mode-card" onClick={() => { fx.select(); onStart("quick"); }}>
           <span className="mode-badge">Quick</span>
           <h3>Quick estimate</h3>
-          <p>10 items · ~8 min · wider range</p>
+          <p>10 items · ~8 min · +{XP.quickTest} XP</p>
           <span className="mode-go">Start ▶</span>
         </button>
         <button className="mode-card pulse" onClick={() => { fx.select(); onPulse(); }}>
           <span className="mode-badge">{st > 0 ? `🔥 ${st} day${st > 1 ? "s" : ""}` : "Daily"}</span>
           <h3>Pulse</h3>
-          <p>{doneToday ? "Done today ✓ · see your long-term trend" : "5 items · 90 seconds · builds a long-term picture"}</p>
+          <p>{doneToday ? "Done today ✓ · see your long-term trend" : `5 items · 90 seconds · +${XP.pulse} XP`}</p>
           {lt && <span className="mode-go">Long-term ≈ {Math.round(toIQ(lt.theta))}</span>}
         </button>
         {hasPractice && (
@@ -87,6 +121,30 @@ export function Home({ store, onStart, onPulse, onSettings, hasPractice, onPract
             <p>Your weak-spot set from the last session</p>
           </button>
         )}
+      </section>
+
+      <section className="study-teaser">
+        <div className="study-teaser-head">
+          <div>
+            <p className="eyebrow">Revision</p>
+            <h3>Study Hall</h3>
+            <p className="tiny">Lessons for every puzzle type and vocabulary games. Learn the rules, earn stars, evolve Pip.</p>
+          </div>
+          <Button onClick={onLearn}>Open ▶</Button>
+        </div>
+        <div className="teaser-stats">
+          <span><b>{lessonStars}</b>/{LESSONS.length * 3} ★ lessons</span>
+          <span><b>{wordsDone}</b>/{ALL_WORDS.length} words</span>
+        </div>
+        <div className="lesson-strip">
+          {LESSONS.map((l) => (
+            <button key={l.id} className="lesson-chip" onClick={() => { fx.select(); onLesson(l.id); }}>
+              <span className={`lesson-icon g-${l.domain}`}>{l.icon}</span>
+              <span>{l.title}</span>
+              <small>{profile.lessons[l.id] === undefined ? "NEW" : "★".repeat(profile.lessons[l.id]) || "☆"}</small>
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="features">
@@ -99,6 +157,7 @@ export function Home({ store, onStart, onPulse, onSettings, hasPractice, onPract
         ))}
       </section>
       <p className="disclaimer">An educational estimate, not a clinical assessment. Your process data stays on this device.</p>
+      <button className="version-tag" onClick={onVersionTap}>{version}</button>
     </div>
   );
 }
@@ -142,7 +201,7 @@ export function Intro({ style, mode, onGo, onBack }: { style: SessionStyle; mode
   );
 }
 
-export function Practice({ items, hue, onExit }: { items: Item[]; hue: number; onExit: () => void }) {
+export function Practice({ items, hue, onExit, onCorrect }: { items: Item[]; hue: number; onExit: () => void; onCorrect?: () => void }) {
   const [i, setI] = useState(0);
   const [result, setResult] = useState<boolean | null>(null);
   const [score, setScore] = useState(0);
@@ -155,6 +214,7 @@ export function Practice({ items, hue, onExit }: { items: Item[]; hue: number; o
     if (r.correct) {
       setScore((s) => s + 1);
       setBurst((b) => b + 1);
+      onCorrect?.();
       fx.success();
     } else fx.miss();
   };
@@ -204,27 +264,28 @@ export function Practice({ items, hue, onExit }: { items: Item[]; hue: number; o
   );
 }
 
-export function Pulse({ store, onRun, onBack }: { store: Store; onRun: () => void; onBack: () => void }) {
-  const st = streak(store.pulses);
-  const lt = longTerm(store);
-  const doneToday = store.pulses.some((p) => p.date === today());
-  const hist = store.pulses.slice(-30);
+export function Pulse({ profile, onRun, onBack }: { profile: Profile; onRun: () => void; onBack: () => void }) {
+  const st = streak(profile.pulses);
+  const lt = longTerm(profile);
+  const doneToday = profile.pulses.some((p) => p.date === today());
+  const hist = profile.pulses.slice(-30);
+  const stage = stageOf(profile.xp);
   const week = useMemo(() => {
     const days: { label: string; done: boolean }[] = [];
     const d = new Date();
     d.setDate(d.getDate() - 6);
     for (let i = 0; i < 7; i++) {
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      days.push({ label: "SMTWTFS"[d.getDay()], done: store.pulses.some((p) => p.date === key) });
+      days.push({ label: "SMTWTFS"[d.getDay()], done: profile.pulses.some((p) => p.date === key) });
       d.setDate(d.getDate() + 1);
     }
     return days;
-  }, [store.pulses]);
+  }, [profile.pulses]);
   return (
     <div className="pulse-screen">
       <button className="icon-btn back" onClick={onBack} aria-label="Back">←</button>
       <div className="card pulse-hero pop">
-        <Mascot mood={doneToday ? "happy" : "idle"} size={96} />
+        <Mascot mood={doneToday ? "happy" : "idle"} size={96} stage={stage} hue={profile.hue} />
         <h2>Daily Pulse</h2>
         <p>Five quick items a day. The full test is a snapshot; Pulse tracks your state and slow change over weeks.</p>
         <div className="week">
@@ -287,7 +348,7 @@ export function Settings({ store, onChange, onClose, onClear }: { store: Store; 
           <small>Stored only in this browser. Sent only to the Claude API, and only when you start a debrief.</small>
         </label>
         <div className="modal-actions">
-          <Button variant="danger" size="sm" onClick={() => { if (confirm("Delete all pulses, history and settings on this device?")) onClear(); }}>Clear my data</Button>
+          <Button variant="danger" size="sm" onClick={() => { if (confirm("Delete ALL players, history and settings on this device?")) onClear(); }}>Delete all players &amp; data</Button>
           <Button size="sm" onClick={() => { onChange({ ...s, apiKey: key.trim() }); onClose(); }}>Done</Button>
         </div>
       </div>

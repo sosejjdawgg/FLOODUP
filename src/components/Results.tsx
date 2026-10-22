@@ -191,7 +191,7 @@ function ClaudeDebrief({ session, apiKey, onOpenSettings }: { session: Session; 
   );
 }
 
-export function Results({ session, apiKey, onHome, onRetake, onPractice, onOpenSettings }: { session: Session; apiKey: string; onHome: () => void; onRetake: () => void; onPractice: () => void; onOpenSettings: () => void }) {
+export function Results({ session, apiKey, onHome, onRetake, onPractice, onOpenSettings, stage, hue }: { session: Session; apiKey: string; onHome: () => void; onRetake: () => void; onPractice: () => void; onOpenSettings: () => void; stage?: number; hue?: number }) {
   const sc = useMemo(() => scores(session), [session]);
   const contrib = useMemo(() => contributions(session), [session]);
   const style = useMemo(() => decisionStyle(session), [session]);
@@ -208,7 +208,7 @@ export function Results({ session, apiKey, onHome, onRetake, onPractice, onOpenS
     <div className="results">
       <Confetti fire={burst} />
       <section className="hero-score card">
-        <Mascot mood={burst ? "happy" : "wow"} size={84} />
+        <Mascot mood={burst ? "happy" : "wow"} size={84} stage={stage} hue={hue} />
         <p className="eyebrow">Your Aether estimate · {session.style.name}</p>
         <div className="big-score">{shown}</div>
         <p className="score-range">95% range <b>{sc.ciLow}–{sc.ciHigh}</b> · above ~{Math.round(sc.percentile)}% of people</p>
@@ -248,7 +248,7 @@ export function Results({ session, apiKey, onHome, onRetake, onPractice, onOpenS
         </ul>
         <ClaudeDebrief session={session} apiKey={apiKey} onOpenSettings={onOpenSettings} />
         <div className="practice-cta">
-          <Mascot mood="idle" size={56} />
+          <Mascot mood="idle" size={56} stage={stage} hue={hue} />
           <div>
             <b>Targeted practice</b>
             <p>Five fresh, verified items aimed at the rule types that cost you most — with instant feedback.</p>

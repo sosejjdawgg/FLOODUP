@@ -28,8 +28,14 @@ npm run build      # static site in dist/ (deployable anywhere)
 ### Claude debrief
 Add an Anthropic API key in Settings. It is stored only in this browser's localStorage, and the browser calls the API directly, so use a key you're comfortable keeping on this device. For a public deployment, put the call behind a small server proxy instead. The SDK is lazy-loaded only when a debrief starts.
 
-### Dev harness
-While running `npm run dev`, `?gallery=matrix&level=6&build=1` renders any item kind or level directly, and `?demo=results` shows a simulated results page.
+### Players, Pip and the Study Hall
+- **Three player slots**, each with its own name, Pip colour, history, XP and study progress (`src/components/Profiles.tsx`, `src/engine/storage.ts`).
+- **Pip evolves** with XP from tests, pulses, practice, lessons and word games: Egg → Pip → Glow Pip → Sage Pip → Astral Pip (big veiny brain, halo, wings). See `src/components/Avatar.tsx` and `src/engine/progress.ts`.
+- **Study Hall** (bottom of the main menu): a lesson for every puzzle type, each with an explanation, a strategy, an X-ray view that colour-codes the hidden rule, and three worked examples (easy → hard) with free hints. Plus 54 vocabulary words in 8 sheets, each with four minigames (pick the meaning, true/false, fill the blank, unscramble) and a whole-sheet quiz with combo streaks (`src/content/`, `src/components/learn/`).
+- Every puzzle has a **?** button explaining the format (never the answer).
+
+### Developer menu
+Tap the version number in the bottom-right corner of the home screen **5 times** to unlock it, then once to open it. It has cheats (reveal answers, debug overlay, no speed deadline, skip intro, short tests), an in-test dev bar (⚡ Solve, ✗ Fail, ⏭ Skip, ⏩ Finish), simulated results at any ability, an item playground (any kind, level or build mode), XP and evolution-stage controls, fake pulse streaks, learning-progress shortcuts, sound tests, data export and wipe. The 🛠 button reopens it from any screen; "Disable dev mode" hides it again.
 
 ## Honest limits
 - Item difficulties are **provisional design-time calibrations**, not norms from a standardisation sample. Scores are an educational estimate, not a clinical instrument such as the WAIS.
