@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "android:apk": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug"
+    "android:apk": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug",
+    "build:single": "tsc -b && vite build --mode single"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.1.0",
@@ -25,6 +26,7 @@
     "@vitejs/plugin-react": "^4.4.1",
     "typescript": "~5.8.3",
     "vite": "^6.3.5",
+    "vite-plugin-singlefile": "^2.3.0",
     "vitest": "^3.1.4"
   }
 }

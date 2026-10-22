@@ -41,6 +41,12 @@ Tap the version number in the bottom-right corner of the home screen **5 times**
 - Item difficulties are **provisional design-time calibrations**, not norms from a standardisation sample. Scores are an educational estimate, not a clinical instrument such as the WAIS.
 - AR camera anchoring and voice input are not implemented. Spatial items support touch, mouse, keyboard and an optional device-tilt parallax.
 
+## Single-file HTML (itch.io)
+```bash
+npm run build:single   # → dist-single/index.html, everything inlined
+```
+Zip that `index.html` and upload it to itch.io as an HTML game ("This file will be played in the browser"). Saves use the browser's localStorage, so they persist per browser.
+
 ## Android APK
 The `android/` folder is a Capacitor wrapper around the web build. With the Android SDK installed (`ANDROID_HOME` set) and JDK 21:
 

@@ -3,3 +3,6 @@ dist
 *.tsbuildinfo
 .DS_Store
 *.apk
+dist-single
+itch/
+AetherIQ.html
