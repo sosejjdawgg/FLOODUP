@@ -16,6 +16,7 @@ import { Results } from "./components/Results";
 import { Evolution, ProfilePicker } from "./components/Profiles";
 import { Home, Intro, Practice, Pulse, PulseResult, Settings } from "./components/Screens";
 import { TestRunner } from "./components/TestRunner";
+import { ScrollCue } from "./components/ScrollCue";
 import { LessonPlayer, SheetView, StudyHall } from "./components/learn/Learn";
 import { buildItem } from "./engine/bank";
 
@@ -46,6 +47,7 @@ export default function App() {
   const [lastSession, setLastSession] = useState<Session | null>(null);
   const [evolve, setEvolve] = useState<{ from: number; to: number } | null>(null);
   const taps = useRef({ n: 0, t: 0 });
+  const scroller = useRef<HTMLDivElement>(null);
 
   const profile: Profile | null = store.active !== null ? store.profiles[store.active] : null;
 
@@ -74,7 +76,7 @@ export default function App() {
   }, [style, store.settings.reducedMotion]);
 
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    scroller.current?.scrollTo({ top: 0 });
   }, [screen.name]);
 
   // Losing the active player (deleted or wiped) always lands on the slot picker.
@@ -361,9 +363,13 @@ export default function App() {
       <div className="app">
         <div className="bg-pattern" aria-hidden />
         <div className="bg-glow" aria-hidden />
-        <div className="screen" key={screen.name}>
-          {body}
+        {/* The app scrolls inside its own fixed-size container, so embeds (itch.io, iOS iframes) can't clip it. */}
+        <div className="scroller" ref={scroller}>
+          <div className="screen" key={screen.name}>
+            {body}
+          </div>
         </div>
+        <ScrollCue target={scroller} resetKey={screen.name} />
         {settingsOpen && (
           <Settings
             store={store}
