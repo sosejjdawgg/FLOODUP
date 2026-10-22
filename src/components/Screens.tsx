@@ -13,6 +13,7 @@ import { Confetti, Mascot, Trajectory } from "./Hud";
 import { ItemPlayer } from "./ItemPlayer";
 import { Polycube } from "./Polycube";
 import { Button, Toggle } from "./ui";
+import { TrainingCalendar } from "./TrainingCalendar";
 
 export function Logo() {
   return (
@@ -146,6 +147,8 @@ export function Home({
           ))}
         </div>
       </section>
+
+      <TrainingCalendar profile={profile} />
 
       <section className="features">
         {FEATURES.map((f, i) => (

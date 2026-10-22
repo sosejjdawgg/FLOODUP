@@ -24,6 +24,17 @@ export interface Snapshot {
   ciHigh: number;
 }
 
+/** What a player did on one calendar day. */
+export interface DayLog {
+  xp: number;
+  studyXp: number;
+  words: number;
+  lessons: number;
+  tests: number;
+  pulses: number;
+  practice: number;
+}
+
 export interface Profile {
   id: string;
   name: string;
@@ -35,6 +46,7 @@ export interface Profile {
   words: Record<string, number>; // word id → times completed
   lessons: Record<string, number>; // lesson id → best stars (0..3)
   stats: { tests: number; practiceCorrect: number; gamesPlayed: number };
+  activity: Record<string, DayLog>; // YYYY-MM-DD → log
 }
 
 export interface DevSettings {
@@ -80,6 +92,7 @@ export function newProfile(name: string, hue: number): Profile {
     words: {},
     lessons: {},
     stats: { tests: 0, practiceCorrect: 0, gamesPlayed: 0 },
+    activity: {},
   };
 }
 

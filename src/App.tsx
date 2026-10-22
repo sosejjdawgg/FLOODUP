@@ -5,7 +5,9 @@ import { practiceSet, scores } from "./engine/profile";
 import { STAGES, XP, stageOf } from "./engine/progress";
 import { freshSeed, hashSeed } from "./engine/rng";
 import { simulateSession, type Session } from "./engine/session";
-import { dayKey, load, longTerm, newProfile, save, today, wipe, type Profile, type Store } from "./engine/storage";
+import { dayKey, load, longTerm, newProfile, save, today, wipe, type DayLog, type Profile, type Store } from "./engine/storage";
+import { logToday, recentStudy } from "./engine/activity";
+import { StudyNudge } from "./components/StudyNudge";
 import { styleFor, styleVars } from "./engine/style";
 import type { Item, ItemKind } from "./engine/types";
 import { configureFeedback, fx } from "./fx/feedback";
@@ -46,6 +48,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [lastSession, setLastSession] = useState<Session | null>(null);
   const [evolve, setEvolve] = useState<{ from: number; to: number } | null>(null);
+  const [nudge, setNudge] = useState(false);
   const taps = useRef({ n: 0, t: 0 });
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -96,11 +99,15 @@ export default function App() {
     });
 
   /** Awards XP and triggers the evolution scene when Pip crosses a stage. */
-  const reward = (xp: number, fn: (p: Profile) => Profile = (p) => p) => {
+  const reward = (xp: number, fn: (p: Profile) => Profile = (p) => p, log?: Partial<DayLog>) => {
     if (!profile) return;
     const before = stageOf(profile.xp);
     const after = stageOf(Math.max(0, profile.xp + xp));
-    updateProfile((p) => ({ ...fn(p), xp: Math.max(0, p.xp + xp) }));
+    const study = !!log && ((log.words ?? 0) > 0 || (log.lessons ?? 0) > 0);
+    updateProfile((p) => {
+      const next = { ...fn(p), xp: Math.max(0, p.xp + xp) };
+      return log ? logToday(next, { ...log, xp: Math.max(0, xp), studyXp: study ? Math.max(0, xp) : 0 }) : next;
+    });
     if (after > before) setTimeout(() => setEvolve({ from: before, to: after }), 400);
   };
 
@@ -110,7 +117,7 @@ export default function App() {
       ...p,
       snapshots: [...p.snapshots, { date: today(), mode: s.mode, iq: sc.iq, ciLow: sc.ciLow, ciHigh: sc.ciHigh }],
       stats: { ...p.stats, tests: p.stats.tests + 1 },
-    }));
+    }), { tests: 1 });
     setLastSession(s);
     setScreen({ name: "results", session: s });
   };
@@ -165,6 +172,21 @@ export default function App() {
         }
         return { ...p, pulses: pulses.sort((a, b) => a.date.localeCompare(b.date)) };
       }),
+    fakeStudy: (days: number) =>
+      updateProfile((p) => {
+        let next = p;
+        for (let i = 0; i < days; i++) {
+          if (i % 4 === 3) continue;
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const words = 1 + (i % 3), lessons = i % 2;
+          const studyXp = words * 8 + lessons * 50;
+          const tests = i % 5 === 0 ? 1 : 0;
+          next = logToday(next, { words, lessons, tests, xp: studyXp + tests * 120, studyXp }, dayKey(d));
+        }
+        return next;
+      }),
+    clearActivity: () => updateProfile((p) => ({ ...p, activity: {} })),
     clearTodayPulse: () => updateProfile((p) => ({ ...p, pulses: p.pulses.filter((x) => x.date !== today()) })),
     completeVocab: () => reward(0, (p) => ({ ...p, words: Object.fromEntries(ALL_WORDS.map((w) => [w.id, Math.max(1, p.words[w.id] ?? 0)])) })),
     completeLessons: () => reward(0, (p) => ({ ...p, lessons: Object.fromEntries(LESSONS.map((l) => [l.id, 3])) })),
@@ -230,7 +252,7 @@ export default function App() {
         body = (
           <Home
             profile={profile!}
-            onStart={startTest}
+            onStart={(mode) => (mode === "standard" && !recentStudy(profile!) ? setNudge(true) : startTest(mode))}
             onPulse={() => setScreen({ name: "pulse" })}
             onSettings={() => setSettingsOpen(true)}
             hasPractice={!!lastSession}
@@ -269,7 +291,7 @@ export default function App() {
             items={screen.items}
             hue={screen.hue}
             onExit={() => setScreen(screen.back)}
-            onCorrect={() => reward(XP.practiceCorrect, (p) => ({ ...p, stats: { ...p.stats, practiceCorrect: p.stats.practiceCorrect + 1 } }))}
+            onCorrect={() => reward(XP.practiceCorrect, (p) => ({ ...p, stats: { ...p.stats, practiceCorrect: p.stats.practiceCorrect + 1 } }), { practice: 1 })}
           />
         );
         break;
@@ -290,7 +312,7 @@ export default function App() {
             onFinish={(s) => {
               const est = s.trajectory[s.trajectory.length - 1];
               const entry = { date: today(), theta: est.theta, se: est.se, correct: s.results.filter((r) => r.correct).length, total: s.results.length };
-              if (screen.save) reward(XP.pulse, (p) => ({ ...p, pulses: [...p.pulses, entry] }));
+              if (screen.save) reward(XP.pulse, (p) => ({ ...p, pulses: [...p.pulses, entry] }), { pulses: 1 });
               setScreen({ name: "pulse-result", session: s });
             }}
           />
@@ -317,7 +339,7 @@ export default function App() {
             onBack={() => setScreen({ name: "learn" })}
             onWordDone={(id) => {
               const first = !profile!.words[id];
-              reward(first ? XP.wordFirst : XP.wordReplay, (p) => ({ ...p, words: { ...p.words, [id]: (p.words[id] ?? 0) + 1 }, stats: { ...p.stats, gamesPlayed: p.stats.gamesPlayed + 1 } }));
+              reward(first ? XP.wordFirst : XP.wordReplay, (p) => ({ ...p, words: { ...p.words, [id]: (p.words[id] ?? 0) + 1 }, stats: { ...p.stats, gamesPlayed: p.stats.gamesPlayed + 1 } }), { words: 1 });
             }}
           />
         );
@@ -333,7 +355,7 @@ export default function App() {
             onComplete={(stars) => {
               const prev = profile!.lessons[lesson.id];
               const gain = prev === undefined ? XP.lessonBase + stars * XP.lessonStar : Math.max(0, stars - prev) * XP.lessonStar + 5;
-              reward(gain, (p) => ({ ...p, lessons: { ...p.lessons, [lesson.id]: Math.max(stars, p.lessons[lesson.id] ?? 0) } }));
+              reward(gain, (p) => ({ ...p, lessons: { ...p.lessons, [lesson.id]: Math.max(stars, p.lessons[lesson.id] ?? 0) } }), { lessons: 1 });
               setScreen(screen.back);
             }}
           />
@@ -386,6 +408,15 @@ export default function App() {
         {devOpen && <DevMenu store={store} profile={profile} version={VERSION} actions={devActions} onClose={() => setDevOpen(false)} />}
         {store.dev.enabled && !devOpen && screen.name !== "home" && (
           <button className="dev-fab" onClick={() => setDevOpen(true)} aria-label="Developer menu">🛠</button>
+        )}
+        {nudge && profile && (
+          <StudyNudge
+            profile={profile}
+            onClose={() => setNudge(false)}
+            onLesson={(id) => { setNudge(false); setScreen({ name: "lesson", id, back: { name: "home" } }); }}
+            onStudyHall={() => { setNudge(false); setScreen({ name: "learn" }); }}
+            onStart={() => { setNudge(false); startTest("standard"); }}
+          />
         )}
         {evolve && profile && <Evolution from={evolve.from} to={evolve.to} hue={profile.hue} name={profile.name} onDone={() => setEvolve(null)} />}
         {toast && <div className="toast pop">{toast}</div>}

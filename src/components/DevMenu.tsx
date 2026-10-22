@@ -13,6 +13,8 @@ export interface DevActions {
   setStage: (s: number) => void;
   fakePulses: (days: number) => void;
   clearTodayPulse: () => void;
+  fakeStudy: (days: number) => void;
+  clearActivity: () => void;
   completeVocab: () => void;
   completeLessons: () => void;
   resetLearning: () => void;
@@ -103,6 +105,8 @@ export function DevMenu({ store, profile, version, actions, onClose }: { store: 
           <div className="dev-buttons">
             <Button size="sm" variant="secondary" onClick={() => actions.fakePulses(7)}>Add 7-day pulse streak</Button>
             <Button size="sm" variant="secondary" onClick={actions.clearTodayPulse}>Clear today's pulse</Button>
+            <Button size="sm" variant="secondary" onClick={() => actions.fakeStudy(21)}>Fake 3 weeks of training</Button>
+            <Button size="sm" variant="secondary" onClick={actions.clearActivity}>Clear calendar (shows revise prompt)</Button>
             <Button size="sm" variant="secondary" onClick={actions.completeVocab}>Master all vocab</Button>
             <Button size="sm" variant="secondary" onClick={actions.completeLessons}>3★ all lessons</Button>
             <Button size="sm" variant="secondary" onClick={actions.resetLearning}>Reset learning</Button>
