@@ -15,6 +15,9 @@ export interface DevActions {
   clearTodayPulse: () => void;
   fakeStudy: (days: number) => void;
   clearActivity: () => void;
+  setPass: (active: boolean) => void;
+  resetUsage: () => void;
+  useUp: () => void;
   completeVocab: () => void;
   completeLessons: () => void;
   resetLearning: () => void;
@@ -89,6 +92,15 @@ export function DevMenu({ store, profile, version, actions, onClose }: { store: 
           </div>
           <Toggle label="Constructive (build) version" on={build} onChange={setBuild} />
           <Button size="sm" onClick={() => actions.playground(kind, level, build)}>Open playground ▶</Button>
+        </section>
+
+        <section>
+          <h4>University Pass · {store.pass.active ? "ACTIVE" : "free plan"}</h4>
+          <div className="dev-buttons">
+            <Button size="sm" variant="secondary" onClick={() => actions.setPass(!store.pass.active)}>{store.pass.active ? "Revoke Pass" : "Grant Pass"}</Button>
+            <Button size="sm" variant="secondary" onClick={actions.resetUsage}>Reset free allowances</Button>
+            <Button size="sm" variant="secondary" onClick={actions.useUp}>Use up all allowances</Button>
+          </div>
         </section>
 
         <section>

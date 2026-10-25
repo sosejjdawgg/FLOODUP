@@ -38,7 +38,7 @@ function CreatePlayer({ onCreate, onCancel, canCancel }: { onCreate: (name: stri
   );
 }
 
-export function ProfilePicker({ profiles, active, onPick, onCreate, onDelete, onBack }: { profiles: (Profile | null)[]; active: number | null; onPick: (i: number) => void; onCreate: (slot: number, name: string, hue: number) => void; onDelete: (i: number) => void; onBack?: () => void }) {
+export function ProfilePicker({ profiles, active, onPick, onCreate, onDelete, onBack, graduate = false }: { profiles: (Profile | null)[]; active: number | null; onPick: (i: number) => void; onCreate: (slot: number, name: string, hue: number) => void; onDelete: (i: number) => void; onBack?: () => void; graduate?: boolean }) {
   const [creating, setCreating] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
@@ -67,7 +67,7 @@ export function ProfilePicker({ profiles, active, onPick, onCreate, onDelete, on
       <div className="profiles-head">
         <Logo />
         <h2>Who's playing?</h2>
-        <p className="tiny">Three save slots. Each player has their own Pip, scores and study progress.</p>
+        <p className="tiny">Understand your capabilities. Grow with purpose.<br />Three student slots, each with their own Pip, scores and studies.</p>
       </div>
       <div className="slots">
         {Array.from({ length: SLOTS }, (_, i) => {
@@ -85,7 +85,7 @@ export function ProfilePicker({ profiles, active, onPick, onCreate, onDelete, on
             <div key={i} className={`slot-card ${active === i ? "active" : ""}`} style={{ animationDelay: `${i * 80}ms` }}>
               <button className="slot-main" onClick={() => { if (!editing) { fx.select(); onPick(i); } }}>
                 <Mascot stage={st} hue={p.hue} size={92} mood={active === i ? "happy" : "idle"} />
-                <b>{p.name}</b>
+                <b>{p.name}{graduate && <span className="grad-badge"> 🎓</span>}</b>
                 <span className="tiny">Lv {levelOf(p.xp)} · {STAGES[st].name}</span>
                 <span className="tiny">{p.stats.tests} test{p.stats.tests === 1 ? "" : "s"} · {Object.keys(p.words).length} words</span>
               </button>

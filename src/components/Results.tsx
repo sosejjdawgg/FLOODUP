@@ -250,7 +250,7 @@ export function Results({ session, apiKey, onHome, onRetake, onPractice, onOpenS
         <div className="practice-cta">
           <Mascot mood="idle" size={56} stage={stage} hue={hue} />
           <div>
-            <b>Targeted practice</b>
+            <b>Targeted growth</b>
             <p>Five fresh, verified items aimed at the rule types that cost you most — with instant feedback.</p>
           </div>
           <Button onClick={onPractice}>Practice ▶</Button>

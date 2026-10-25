@@ -3,6 +3,7 @@
 
 import { eap } from "./irt";
 import type { Observation } from "./types";
+import type { Usage } from "./access";
 
 const KEY = "aether-iq:v3";
 const LEGACY_KEY = "aether-iq:v2";
@@ -65,11 +66,19 @@ export interface Settings {
   reducedMotion: boolean;
 }
 
+export interface Pass {
+  active: boolean;
+  since?: string;
+  code?: string;
+}
+
 export interface Store {
   profiles: (Profile | null)[];
   active: number | null;
   settings: Settings;
   dev: DevSettings;
+  pass: Pass; // University Pass: per device, unlocks every limit forever
+  usage: Usage; // free-plan usage timestamps, per device
 }
 
 export const DEFAULT_DEV: DevSettings = { enabled: false, revealAnswers: false, debugOverlay: false, noDeadline: false, skipIntro: false, testLength: 0 };
@@ -78,6 +87,8 @@ const DEFAULT: Store = {
   active: null,
   settings: { sound: true, haptics: true, apiKey: "", reducedMotion: false },
   dev: DEFAULT_DEV,
+  pass: { active: false },
+  usage: {},
 };
 
 export function newProfile(name: string, hue: number): Profile {
@@ -112,6 +123,8 @@ export function load(): Store {
         active: parsed.active ?? null,
         settings: { ...DEFAULT.settings, ...parsed.settings },
         dev: { ...DEFAULT_DEV, ...parsed.dev },
+        pass: { active: false, ...parsed.pass },
+        usage: parsed.usage ?? {},
       };
     }
     // Carry history from the single-player v2 format into slot 1.

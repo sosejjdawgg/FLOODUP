@@ -43,7 +43,7 @@ export function StudyHall({ profile, onBack, onSheet, onLesson }: { profile: Pro
       <header className="study-head card pop">
         <Mascot mood="think" size={84} stage={stageOf(profile.xp)} hue={profile.hue} />
         <div>
-          <p className="eyebrow">Revision</p>
+          <p className="eyebrow">IQ University</p>
           <h2>Study Hall</h2>
         </div>
         <Ring frac={frac} label={`${Math.round(frac * 100)}%`} />
@@ -90,7 +90,7 @@ export function StudyHall({ profile, onBack, onSheet, onLesson }: { profile: Pro
 
 // ─────────────────────────── Vocabulary ───────────────────────────
 
-function WordModal({ word, profile, onClose, onDone, onNext }: { word: Word; profile: Profile; onClose: () => void; onDone: (id: string) => void; onNext?: () => void }) {
+function WordModal({ word, profile, onClose, onDone, onNext, locked, onLocked }: { word: Word; profile: Profile; onClose: () => void; onDone: (id: string) => void; onNext?: () => void; locked?: boolean; onLocked?: () => void }) {
   const [round, setRound] = useState(profile.words[word.id] ?? 0);
   const [state, setState] = useState<"play" | "won" | "lost">("play");
   const [burst, setBurst] = useState(0);
@@ -106,7 +106,15 @@ function WordModal({ word, profile, onClose, onDone, onNext }: { word: Word; pro
         <p className="word-def">{word.def}</p>
         <p className="word-sentence">“{word.sentence}”</p>
         <div className="word-play">
-          {state === "play" && (
+          {state === "play" && locked && (
+            <div className="locked-game">
+              <span className="lock-big">🔒</span>
+              <b>Today's free word games are used</b>
+              <span className="tiny">You can still read every word. Games refill at midnight, or unlock them for good.</span>
+              <Button size="sm" onClick={onLocked}>See the University Pass</Button>
+            </div>
+          )}
+          {state === "play" && !locked && (
             <WordGame
               key={`${word.id}-${round}`}
               word={word}
@@ -146,7 +154,7 @@ function WordModal({ word, profile, onClose, onDone, onNext }: { word: Word; pro
   );
 }
 
-function SheetQuiz({ sheet, onExit, onDone }: { sheet: Sheet; onExit: () => void; onDone: (id: string) => void }) {
+function SheetQuiz({ sheet, onExit, onDone, wordsLeft = null, onLocked }: { sheet: Sheet; onExit: () => void; onDone: (id: string) => void; wordsLeft?: number | null; onLocked?: () => void }) {
   const order = useMemo(() => [...sheet.words].sort(() => Math.random() - 0.5), [sheet.id]);
   const games = useMemo(() => order.map((w, i) => gameFor(w, i)), [order]);
   const [i, setI] = useState(0);
@@ -154,13 +162,16 @@ function SheetQuiz({ sheet, onExit, onDone }: { sheet: Sheet; onExit: () => void
   const [combo, setCombo] = useState(0);
   const [best, setBest] = useState(0);
   const [flash, setFlash] = useState<"ok" | "bad" | null>(null);
-  if (i >= order.length)
+  const outOfGames = wordsLeft === 0 && i < order.length;
+  if (i >= order.length || outOfGames)
     return (
       <div className="practice-end">
-        <Confetti fire={score >= order.length - 1 ? 1 : 0} />
+        <Confetti fire={!outOfGames && score >= order.length - 1 ? 1 : 0} />
+        {outOfGames && <p className="allowance out">That was today's last free word game. Your progress is saved.</p>}
+        {outOfGames && onLocked && <Button variant="secondary" onClick={onLocked}>Unlock unlimited games</Button>}
         <Mascot mood={score / order.length >= 0.6 ? "happy" : "think"} size={110} />
         <p className="eyebrow">{sheet.title}</p>
-        <h2>{score} / {order.length}</h2>
+        <h2>{score} / {outOfGames ? i : order.length}</h2>
         <p>Best combo 🔥 ×{best}. {score === order.length ? "A perfect sheet!" : "Words you missed are still waiting for their star."}</p>
         <Button size="lg" onClick={onExit}>Back to sheet</Button>
       </div>
@@ -199,11 +210,11 @@ function SheetQuiz({ sheet, onExit, onDone }: { sheet: Sheet; onExit: () => void
   );
 }
 
-export function SheetView({ sheet, profile, onBack, onWordDone }: { sheet: Sheet; profile: Profile; onBack: () => void; onWordDone: (id: string) => void }) {
+export function SheetView({ sheet, profile, onBack, onWordDone, wordsLeft = null, onLocked }: { sheet: Sheet; profile: Profile; onBack: () => void; onWordDone: (id: string) => void; wordsLeft?: number | null; onLocked?: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const [quiz, setQuiz] = useState(false);
   const done = sheet.words.filter((w) => profile.words[w.id]).length;
-  if (quiz) return <SheetQuiz sheet={sheet} onExit={() => setQuiz(false)} onDone={onWordDone} />;
+  if (quiz) return <SheetQuiz sheet={sheet} onExit={() => setQuiz(false)} onDone={onWordDone} wordsLeft={wordsLeft} onLocked={onLocked} />;
   return (
     <div className="study">
       <button className="icon-btn back" onClick={onBack} aria-label="Back">←</button>
@@ -217,8 +228,9 @@ export function SheetView({ sheet, profile, onBack, onWordDone }: { sheet: Sheet
         <p className="tiny study-blurb">Tap a word to learn it and play a quick game. Each word you clear earns a star.</p>
       </header>
       <div className="center-row" style={{ margin: "16px 0" }}>
-        <Button size="lg" onClick={() => setQuiz(true)}>▶ Play the whole sheet</Button>
+        <Button size="lg" onClick={() => (wordsLeft === 0 ? onLocked?.() : setQuiz(true))}>▶ Play the whole sheet</Button>
       </div>
+      {wordsLeft !== null && <p className={`allowance ${wordsLeft === 0 ? "out" : ""}`}>{wordsLeft === 0 ? "No free word games left today · resets at midnight" : `${wordsLeft} free word game${wordsLeft === 1 ? "" : "s"} left today`}</p>}
       <div className="word-grid">
         {sheet.words.map((w, i) => (
           <button key={w.id} className={`word-tile ${profile.words[w.id] ? "done" : ""}`} style={{ animationDelay: `${i * 40}ms` }} onClick={() => { fx.select(); setOpen(i); }}>
@@ -235,6 +247,8 @@ export function SheetView({ sheet, profile, onBack, onWordDone }: { sheet: Sheet
           profile={profile}
           onClose={() => setOpen(null)}
           onDone={onWordDone}
+          locked={wordsLeft === 0}
+          onLocked={onLocked}
           onNext={open + 1 < sheet.words.length ? () => setOpen(open + 1) : undefined}
         />
       )}

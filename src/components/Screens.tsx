@@ -14,6 +14,8 @@ import { ItemPlayer } from "./ItemPlayer";
 import { Polycube } from "./Polycube";
 import { Button, Toggle } from "./ui";
 import { TrainingCalendar } from "./TrainingCalendar";
+import { untilText, type Gate } from "../engine/access";
+import { PASS_NAME, PRICE_LABEL } from "../config";
 
 export function Logo() {
   return (
@@ -24,9 +26,18 @@ export function Logo() {
         <path d="M18 36 L30 58 H6 Z" fill="var(--accent-3)" />
         <rect x="36" y="36" width="20" height="20" rx="4" fill="none" stroke="var(--accent)" strokeWidth="4" transform="rotate(45 46 46)" />
       </svg>
-      <span>Aether<b>IQ</b></span>
+      <span className="logo-text">
+        <span>Aether<b>IQ</b></span>
+        <small>University</small>
+      </span>
     </div>
   );
+}
+
+function Allowance({ g, premium, per }: { g: Gate; premium: boolean; per: string }) {
+  if (premium) return <span className="allow-chip pass">🎓 Unlimited</span>;
+  if (g.ok) return <span className="allow-chip">{g.left} free {per}</span>;
+  return <span className="allow-chip out">🔒 Free again in {untilText(g.nextAt)}</span>;
 }
 
 const FEATURES = [
@@ -38,8 +49,9 @@ const FEATURES = [
 ];
 
 export function Home({
-  profile, onStart, onPulse, onSettings, hasPractice, onPractice, onProfiles, onLearn, onLesson, version, onVersionTap,
+  profile, onStart, onPulse, onSettings, hasPractice, onPractice, onProfiles, onLearn, onLesson, version, onVersionTap, premium, gates, onPass,
 }: {
+  premium: boolean; gates: Record<"full" | "quick" | "practice" | "lesson", Gate>; onPass: () => void;
   profile: Profile; onStart: (m: "standard" | "quick") => void; onPulse: () => void; onSettings: () => void; hasPractice: boolean; onPractice: () => void;
   onProfiles: () => void; onLearn: () => void; onLesson: (id: string) => void; version: string; onVersionTap: () => void;
 }) {
@@ -62,17 +74,19 @@ export function Home({
           <button className="profile-chip" onClick={onProfiles} aria-label="Switch player">
             <Mascot stage={prog.stage} hue={profile.hue} size={30} />
             <span>{profile.name}</span>
+            {premium && <span className="grad-badge" title="University Pass graduate">🎓</span>}
           </button>
           <button className="icon-btn" onClick={onSettings} aria-label="Settings">⚙</button>
         </div>
       </header>
       <section className="hero">
         <div className="hero-text">
+          <p className="eyebrow hero-eyebrow">Your pocket IQ University</p>
           <h1>
-            Think in <span className="shimmer">shapes</span>.<br />
-            Measure how you <span className="shimmer alt">reason</span>.
+            Understand your <span className="shimmer">mind</span>.<br />
+            Grow it on <span className="shimmer alt">purpose</span>.
           </h1>
-          <p>A living reasoning instrument: adaptive, constructive and different every time. About fluid reasoning, spatial thinking, number sense, memory and speed.</p>
+          <p>Take a real adaptive IQ test, learn the concepts behind every puzzle, then train exactly where you'll grow.</p>
         </div>
         <div className="hero-art">
           <div className="orbit">
@@ -96,18 +110,26 @@ export function Home({
         <span className="tiny xp-text">{prog.next ? `${prog.into} / ${prog.span} XP · evolves into ${prog.next.name}` : `${profile.xp} XP · fully evolved`}</span>
       </section>
 
+      <section className="pillars">
+        <div className="pillar"><span>🧠</span><b>Measure</b><small>Understand your capabilities</small></div>
+        <div className="pillar"><span>🎓</span><b>Learn</b><small>Master the concepts</small></div>
+        <div className="pillar"><span>🌱</span><b>Grow</b><small>Targeted training</small></div>
+      </section>
+
       <section className="modes">
-        <button className="mode-card primary" onClick={() => { fx.select(); onStart("standard"); }}>
+        <button className={`mode-card primary ${gates.full.ok ? "" : "locked"}`} onClick={() => { fx.select(); onStart("standard"); }}>
           <span className="mode-badge">Full</span>
+          <Allowance g={gates.full} premium={premium} per="this week" />
           <h3>Full assessment</h3>
           <p>18 adaptive items across 5 domains · ~20 min · +{XP.fullTest} XP</p>
-          <span className="mode-go">Start ▶</span>
+          <span className="mode-go">{gates.full.ok ? "Start ▶" : "Unlock ▶"}</span>
         </button>
-        <button className="mode-card" onClick={() => { fx.select(); onStart("quick"); }}>
+        <button className={`mode-card ${gates.quick.ok ? "" : "locked"}`} onClick={() => { fx.select(); onStart("quick"); }}>
           <span className="mode-badge">Quick</span>
+          <Allowance g={gates.quick} premium={premium} per="today" />
           <h3>Quick estimate</h3>
           <p>10 items · ~8 min · +{XP.quickTest} XP</p>
-          <span className="mode-go">Start ▶</span>
+          <span className="mode-go">{gates.quick.ok ? "Start ▶" : "Unlock ▶"}</span>
         </button>
         <button className="mode-card pulse" onClick={() => { fx.select(); onPulse(); }}>
           <span className="mode-badge">{st > 0 ? `🔥 ${st} day${st > 1 ? "s" : ""}` : "Daily"}</span>
@@ -116,20 +138,38 @@ export function Home({
           {lt && <span className="mode-go">Long-term ≈ {Math.round(toIQ(lt.theta))}</span>}
         </button>
         {hasPractice && (
-          <button className="mode-card practice" onClick={() => { fx.select(); onPractice(); }}>
-            <span className="mode-badge">Practice</span>
-            <h3>Targeted practice</h3>
-            <p>Your weak-spot set from the last session</p>
+          <button className={`mode-card practice ${gates.practice.ok ? "" : "locked"}`} onClick={() => { fx.select(); onPractice(); }}>
+            <span className="mode-badge">Grow</span>
+            <Allowance g={gates.practice} premium={premium} per="today" />
+            <h3>Targeted growth</h3>
+            <p>Five fresh puzzles aimed at your weakest rules from the last session</p>
           </button>
         )}
       </section>
 
+      {premium ? (
+        <section className="pass-strip owned">
+          <span className="pass-strip-icon">🎓</span>
+          <div><b>{PASS_NAME} active</b><span className="tiny">Everything unlimited, forever. Thank you!</span></div>
+        </section>
+      ) : (
+        <button className="pass-strip" onClick={() => { fx.select(); onPass(); }}>
+          <span className="pass-strip-icon">🎓</span>
+          <div>
+            <b>{PASS_NAME} · {PRICE_LABEL} once</b>
+            <span className="tiny">Unlimited tests, lessons and games. Unlocked forever.</span>
+          </div>
+          <span className="pass-strip-go">▶</span>
+        </button>
+      )}
+
       <section className="study-teaser">
         <div className="study-teaser-head">
           <div>
-            <p className="eyebrow">Revision</p>
+            <p className="eyebrow">IQ University · Revision</p>
             <h3>Study Hall</h3>
-            <p className="tiny">Lessons for every puzzle type and vocabulary games. Learn the rules, earn stars, evolve Pip.</p>
+            <p className="tiny">Learn the concepts behind every IQ puzzle, master the vocabulary, earn stars and evolve Pip.</p>
+            {!premium && <p className={`allowance ${gates.lesson.ok ? "" : "out"}`}>{gates.lesson.ok ? `${gates.lesson.left} of ${gates.lesson.limit} free lessons left today` : `Free lessons used · back in ${untilText(gates.lesson.nextAt)}`}</p>}
           </div>
           <Button onClick={onLearn}>Open ▶</Button>
         </div>
@@ -300,7 +340,7 @@ export function Pulse({ profile, onRun, onBack }: { profile: Profile; onRun: () 
           ))}
         </div>
         <p className="streak">{st > 0 ? `${st}-day streak` : "Start a streak today"}</p>
-        <Button size="lg" onClick={onRun}>{doneToday ? "Play again (not saved)" : "Start today's pulse ▶"}</Button>
+        <Button size="lg" onClick={onRun}>{doneToday ? "Play again (not saved) 🎓" : "Start today's pulse ▶"}</Button>
       </div>
       <div className="card">
         <h3 className="section-title">Long-term estimate</h3>
@@ -335,13 +375,21 @@ export function PulseResult({ session, onDone }: { session: Session; onDone: () 
   );
 }
 
-export function Settings({ store, onChange, onClose, onClear }: { store: Store; onChange: (s: Store["settings"]) => void; onClose: () => void; onClear: () => void }) {
+export function Settings({ store, onChange, onClose, onClear, onPass }: { store: Store; onChange: (s: Store["settings"]) => void; onClose: () => void; onClear: () => void; onPass: () => void }) {
   const s = store.settings;
   const [key, setKey] = useState(s.apiKey);
   return (
     <div className="modal-scrim" onClick={onClose}>
       <div className="modal settings pop" onClick={(e) => e.stopPropagation()}>
         <h3>Settings</h3>
+        <div className={`settings-pass ${store.pass.active ? "owned" : ""}`}>
+          <span>🎓</span>
+          <div>
+            <b>{PASS_NAME}</b>
+            <small>{store.pass.active ? `Active since ${store.pass.since ?? "purchase"} · unlocked forever` : `Free plan · unlock everything for ${PRICE_LABEL}, once`}</small>
+          </div>
+          {!store.pass.active && <Button size="sm" onClick={onPass}>Unlock</Button>}
+        </div>
         <Toggle label="Sound" on={s.sound} onChange={(v) => onChange({ ...s, sound: v })} />
         <Toggle label="Haptics" on={s.haptics} onChange={(v) => onChange({ ...s, haptics: v })} />
         <Toggle label="Reduce motion" on={s.reducedMotion} onChange={(v) => onChange({ ...s, reducedMotion: v })} />

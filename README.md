@@ -1,4 +1,6 @@
-# Aether IQ v2
+# Aether IQ: your pocket IQ University
+
+> **Measure** your capabilities with an adaptive IQ test. **Learn** the concepts behind every puzzle. **Grow** with targeted training.
 
 An adaptive reasoning assessment where you **build** answers as well as pick them. It shows a live ability trajectory, records how you solve each item, generates and verifies every item on the fly, and ends with a Claude-powered conversational debrief.
 
@@ -36,6 +38,26 @@ Add an Anthropic API key in Settings. It is stored only in this browser's localS
 
 ### Developer menu
 Tap the version number in the bottom-right corner of the home screen **5 times** to unlock it, then once to open it. It has cheats (reveal answers, debug overlay, no speed deadline, skip intro, short tests), an in-test dev bar (⚡ Solve, ✗ Fail, ⏭ Skip, ⏩ Finish), simulated results at any ability, an item playground (any kind, level or build mode), XP and evolution-stage controls, fake pulse streaks, learning-progress shortcuts, sound tests, data export and wipe. The 🛠 button reopens it from any screen; "Disable dev mode" hides it again.
+
+## Free plan and the University Pass
+Fair free allowances, counted per device so extra player slots don't multiply them (`src/engine/access.ts`):
+
+| | Free | University Pass (£3.99 once, forever) |
+|---|---|---|
+| Full assessment | 1 per rolling 7 days | Unlimited |
+| Quick estimate | 1 per day | Unlimited |
+| Study Hall lessons | 3 per day (counted when finished) | Unlimited |
+| Word games | 20 wins per day | Unlimited |
+| Targeted growth set | 1 per day | Unlimited |
+| Daily Pulse | 1 per day | Plus unlimited replays |
+
+**Selling it.** Set `CHECKOUT_URL` in `src/config.ts` to your Stripe Payment Link, Gumroad, Ko-fi or itch.io page, and send each buyer an unlock code:
+
+```bash
+node scripts/make-unlock-codes.ts 50   # prints 50 codes like AIQ-YAG4J-NKZWB-4A285
+```
+
+Codes are checked offline, so this deters casual sharing but can't stop someone who edits browser storage. For real enforcement use store billing or a server. **Google Play builds must use Google Play Billing** for this unlock (Play policy forbids external payment links for digital content); itch.io and the web can use the link + code flow. The developer menu can grant or revoke the Pass, reset allowances, or use them all up for testing.
 
 ## Honest limits
 - Item difficulties are **provisional design-time calibrations**, not norms from a standardisation sample. Scores are an educational estimate, not a clinical instrument such as the WAIS.

@@ -8,6 +8,8 @@ import { simulateSession, type Session } from "./engine/session";
 import { dayKey, load, longTerm, newProfile, save, today, wipe, type DayLog, type Profile, type Store } from "./engine/storage";
 import { logToday, recentStudy } from "./engine/activity";
 import { StudyNudge } from "./components/StudyNudge";
+import { Paywall } from "./components/Paywall";
+import { consume, gate, type UsageKind } from "./engine/access";
 import { styleFor, styleVars } from "./engine/style";
 import type { Item, ItemKind } from "./engine/types";
 import { configureFeedback, fx } from "./fx/feedback";
@@ -49,6 +51,7 @@ export default function App() {
   const [lastSession, setLastSession] = useState<Session | null>(null);
   const [evolve, setEvolve] = useState<{ from: number; to: number } | null>(null);
   const [nudge, setNudge] = useState(false);
+  const [paywall, setPaywall] = useState<{ reason: UsageKind | null } | null>(null);
   const taps = useRef({ n: 0, t: 0 });
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -111,7 +114,23 @@ export default function App() {
     if (after > before) setTimeout(() => setEvolve({ from: before, to: after }), 400);
   };
 
+  // ── Free plan ──
+  const premium = store.pass.active;
+  const gateOf = (k: UsageKind) => gate(k, store.usage, premium);
+  const use = (k: UsageKind) => {
+    if (!premium) setStore((st) => ({ ...st, usage: consume(k, st.usage) }));
+  };
+  /** Runs `fn` if the allowance has room, otherwise opens the paywall. */
+  const guarded = (k: UsageKind, fn: () => void) => {
+    if (gateOf(k).ok) fn();
+    else {
+      fx.select();
+      setPaywall({ reason: k });
+    }
+  };
+
   const finishTest = (s: Session) => {
+    if (s.mode === "standard" || s.mode === "quick") use(s.mode === "standard" ? "full" : "quick");
     const sc = scores(s);
     reward(s.mode === "quick" ? XP.quickTest : XP.fullTest, (p) => ({
       ...p,
@@ -124,19 +143,26 @@ export default function App() {
 
   const startPractice = (from: Screen) => {
     if (!lastSession) return;
+    if (!gateOf("practice").ok) return setPaywall({ reason: "practice" });
+    use("practice");
     setScreen({ name: "practice", items: practiceSet(lastSession, freshSeed()), hue: lastSession.style.hue, back: from });
   };
 
   const startTest = (mode: "standard" | "quick") => {
+    if (!gateOf(mode === "standard" ? "full" : "quick").ok) return setPaywall({ reason: mode === "standard" ? "full" : "quick" });
     const seed = freshSeed();
     setScreen(store.dev.enabled && store.dev.skipIntro ? { name: "test", mode, seed } : { name: "intro", mode, seed });
   };
 
   const startPulse = () => {
     if (!profile) return;
+    const replay = profile.pulses.some((p) => p.date === today());
+    if (replay && !gateOf("pulseReplay").ok) return setPaywall({ reason: "pulseReplay" });
     const lt = longTerm(profile);
-    setScreen({ name: "pulse-run", seed: freshSeed(), prior: lt?.theta ?? 0, save: !profile.pulses.some((p) => p.date === today()) });
+    setScreen({ name: "pulse-run", seed: freshSeed(), prior: lt?.theta ?? 0, save: !replay });
   };
+
+  const openLesson = (id: string, back: Screen) => guarded("lesson", () => setScreen({ name: "lesson", id, back }));
 
   const onVersionTap = () => {
     if (store.dev.enabled) {
@@ -186,6 +212,9 @@ export default function App() {
         }
         return next;
       }),
+    setPass: (active: boolean) => setStore((st) => ({ ...st, pass: active ? { active, since: today(), code: "DEV" } : { active: false } })),
+    resetUsage: () => setStore((st) => ({ ...st, usage: {} })),
+    useUp: () => setStore((st) => ({ ...st, usage: { full: [Date.now()], quick: [Date.now()], lesson: [1, 2, 3].map(() => Date.now()), word: Array.from({ length: 20 }, () => Date.now()), practice: [Date.now()] } })),
     clearActivity: () => updateProfile((p) => ({ ...p, activity: {} })),
     clearTodayPulse: () => updateProfile((p) => ({ ...p, pulses: p.pulses.filter((x) => x.date !== today()) })),
     completeVocab: () => reward(0, (p) => ({ ...p, words: Object.fromEntries(ALL_WORDS.map((w) => [w.id, Math.max(1, p.words[w.id] ?? 0)])) })),
@@ -223,6 +252,7 @@ export default function App() {
           <ProfilePicker
             profiles={store.profiles}
             active={store.active}
+            graduate={premium}
             onBack={profile ? () => setScreen({ name: "home" }) : undefined}
             onPick={(i) => {
               setStore((st) => ({ ...st, active: i }));
@@ -252,16 +282,19 @@ export default function App() {
         body = (
           <Home
             profile={profile!}
-            onStart={(mode) => (mode === "standard" && !recentStudy(profile!) ? setNudge(true) : startTest(mode))}
+            onStart={(mode) => (mode === "standard" && gateOf("full").ok && !recentStudy(profile!) ? setNudge(true) : startTest(mode))}
             onPulse={() => setScreen({ name: "pulse" })}
             onSettings={() => setSettingsOpen(true)}
             hasPractice={!!lastSession}
             onPractice={() => startPractice({ name: "home" })}
             onProfiles={() => setScreen({ name: "profiles" })}
             onLearn={() => setScreen({ name: "learn" })}
-            onLesson={(id) => setScreen({ name: "lesson", id, back: { name: "home" } })}
+            onLesson={(id) => openLesson(id, { name: "home" })}
             version={VERSION}
             onVersionTap={onVersionTap}
+            premium={premium}
+            gates={{ full: gateOf("full"), quick: gateOf("quick"), practice: gateOf("practice"), lesson: gateOf("lesson") }}
+            onPass={() => setPaywall({ reason: null })}
           />
         );
         break;
@@ -327,7 +360,7 @@ export default function App() {
             profile={profile!}
             onBack={() => setScreen({ name: "home" })}
             onSheet={(id) => setScreen({ name: "sheet", id })}
-            onLesson={(id) => setScreen({ name: "lesson", id, back: { name: "learn" } })}
+            onLesson={(id) => openLesson(id, { name: "learn" })}
           />
         );
         break;
@@ -337,7 +370,10 @@ export default function App() {
             sheet={SHEETS.find((s) => s.id === screen.id)!}
             profile={profile!}
             onBack={() => setScreen({ name: "learn" })}
+            wordsLeft={premium ? null : gateOf("word").left}
+            onLocked={() => setPaywall({ reason: "word" })}
             onWordDone={(id) => {
+              use("word");
               const first = !profile!.words[id];
               reward(first ? XP.wordFirst : XP.wordReplay, (p) => ({ ...p, words: { ...p.words, [id]: (p.words[id] ?? 0) + 1 }, stats: { ...p.stats, gamesPlayed: p.stats.gamesPlayed + 1 } }), { words: 1 });
             }}
@@ -353,6 +389,7 @@ export default function App() {
             profile={profile!}
             onBack={() => setScreen(screen.back)}
             onComplete={(stars) => {
+              use("lesson");
               const prev = profile!.lessons[lesson.id];
               const gain = prev === undefined ? XP.lessonBase + stars * XP.lessonStar : Math.max(0, stars - prev) * XP.lessonStar + 5;
               reward(gain, (p) => ({ ...p, lessons: { ...p.lessons, [lesson.id]: Math.max(stars, p.lessons[lesson.id] ?? 0) } }), { lessons: 1 });
@@ -397,6 +434,7 @@ export default function App() {
             store={store}
             onChange={(settings) => setStore((st) => ({ ...st, settings }))}
             onClose={() => setSettingsOpen(false)}
+            onPass={() => { setSettingsOpen(false); setPaywall({ reason: null }); }}
             onClear={() => {
               wipe();
               setStore(load());
@@ -413,9 +451,19 @@ export default function App() {
           <StudyNudge
             profile={profile}
             onClose={() => setNudge(false)}
-            onLesson={(id) => { setNudge(false); setScreen({ name: "lesson", id, back: { name: "home" } }); }}
+            onLesson={(id) => { setNudge(false); openLesson(id, { name: "home" }); }}
             onStudyHall={() => { setNudge(false); setScreen({ name: "learn" }); }}
             onStart={() => { setNudge(false); startTest("standard"); }}
+          />
+        )}
+        {paywall && (
+          <Paywall
+            reason={paywall.reason}
+            gate={paywall.reason ? gateOf(paywall.reason) : undefined}
+            stage={profile ? stageOf(profile.xp) : 1}
+            hue={profile?.hue}
+            onClose={() => setPaywall(null)}
+            onUnlock={(code) => setStore((st) => ({ ...st, pass: { active: true, since: today(), code } }))}
           />
         )}
         {evolve && profile && <Evolution from={evolve.from} to={evolve.to} hue={profile.hue} name={profile.name} onDone={() => setEvolve(null)} />}
